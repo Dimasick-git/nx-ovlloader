@@ -1,22 +1,47 @@
 name: Build deko3d loader
+
+# Сборка только из закреплённых версий, чтобы ничего не подтягивалось само:
+# образ devkitA64 — по sha256, libnx — коммит feebd026, действия GitHub — по коммитам.
+# Тег вида 2.0.4-deko3d выпускает релиз с nx-ovlloader.zip и описанием из docs/RELEASE_NOTES_DEKO3D.md.
+
 on:
   push:
     branches: [main]
     tags: ['*-deko3d']
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: devkitpro/devkita64:latest
+    container:
+      image: devkitpro/devkita64@sha256:7ca6fb93e8f576a65bbfe07b537b67664a974e06eabe4e94359e3e026a0f0b0c   # тег 20251231
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
         with:
           submodules: recursive
-      - name: Build loader and reloader
+
+      # libnx — та же, на которой загрузчик собирается и проверяется на консоли (switchbrew/libnx master feebd026,
+      # v4.12.0-25): в образе она старее.
+      - name: libnx feebd026
+        shell: bash
         run: |
+          set -euo pipefail
+          export DEVKITPRO=/opt/devkitpro
+          git clone --quiet https://github.com/switchbrew/libnx.git /tmp/libnx
+          git -C /tmp/libnx checkout --quiet feebd026ca0f5dcc2119f46ad8e0d16ad3dd4973
+          make -C /tmp/libnx/nx -j"$(nproc)" >/tmp/libnx.log 2>&1 || { tail -n 80 /tmp/libnx.log; exit 1; }
+          make -C /tmp/libnx/nx install >>/tmp/libnx.log 2>&1 || { tail -n 80 /tmp/libnx.log; exit 1; }
+          echo "libnx $(git -C /tmp/libnx describe --tags)"
+
+      - name: Build loader and reloader
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DEVKITPRO=/opt/devkitpro
           git config --global --add safe.directory '*'
           make -j2
           python3 scripts/verify_glass_loader.py ovll.nsp
@@ -24,14 +49,54 @@ jobs:
           from pathlib import Path
           import zipfile
           with zipfile.ZipFile('nx-ovlloader.zip', 'w', zipfile.ZIP_DEFLATED) as z:
-              for p in Path('out').rglob('*'):
+              for p in sorted(Path('out').rglob('*')):
                   if p.is_file():
                       z.write(p, p.relative_to('out').as_posix())
           with zipfile.ZipFile('nx-ovlloader.zip') as z:
               assert z.testzip() is None
           PY
-      - uses: actions/upload-artifact@v7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7
         with:
           name: nx-ovlloader-deko3d
           path: nx-ovlloader.zip
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        with:
+          submodules: false
+
+      # Тег должен совпадать с версией в Makefile и toolbox.json: 2.0.4-deko3d -> 2.0.4.
+      - name: Check tag against the version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME%-deko3d}"
+          make_version=$(sed -n 's/^APP_VERSION[[:space:]]*:=[[:space:]]*//p' Makefile | tr -d '[:space:]')
+          toolbox_version=$(python3 -c "import json; print(json.load(open('toolbox.json'))['version'])")
+          if [ "$version" != "$make_version" ] || [ "$version" != "$toolbox_version" ]; then
+            echo "::error::Тег $GITHUB_REF_NAME не совпадает с версией: Makefile $make_version, toolbox.json $toolbox_version"
+            exit 1
+          fi
+          head -n 1 docs/RELEASE_NOTES_DEKO3D.md | grep -qF "$GITHUB_REF_NAME" || {
+            echo "::error::docs/RELEASE_NOTES_DEKO3D.md описывает не $GITHUB_REF_NAME"
+            exit 1
+          }
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131   # v7
+        with:
+          name: nx-ovlloader-deko3d
+
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60   # v3
+        with:
+          name: nx-ovlloader ${{ github.ref_name }}
+          body_path: docs/RELEASE_NOTES_DEKO3D.md
+          files: nx-ovlloader.zip
+          fail_on_unmatched_files: true

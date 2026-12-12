@@ -10,19 +10,20 @@
 
 Это форк [ppkantorski/nx-ovlloader](https://github.com/ppkantorski/nx-ovlloader). Title ID `420000000007E51A` сохранён. Manifest задаёт пул и тип Applet, а также отображение диапазона регистров дисплея `0x54200000–0x5427FFFF`, необходимое для deko3d-оверлеев.
 
-Используйте Ryzhand Overlay 2.5.2 и оверлеи `-deko3d`, адаптированные для событий UEvent. Старые оверлеи, использующие события ядра, необходимо обновить.
+Используйте Ryzhand Overlay 2.6.0 и оверлеи `-deko3d`, адаптированные для событий UEvent. Старые оверлеи, использующие события ядра, необходимо обновить.
 
 ## Отличия от upstream
 
 - Брендирование и интеграция с проектами Ryazha.
-- Workflow [синхронизации с upstream](.github/workflows/sync_upstream.yml) ежедневно проверяет изменения в `ppkantorski/nx-ovlloader` и при их наличии сливает их в `main` напрямую, без PR.
-- Сборка включает исходники загрузчика и подмодуль `nx-ovlreloader`; она не загружает готовый бинарный файл из релизов upstream.
+- Workflow [синхронизации с upstream](.github/workflows/sync_upstream.yml) запускается только вручную и сливает изменения `ppkantorski/nx-ovlloader` в `main` напрямую, без PR.
+- Сборка закреплена: образ devkitA64 по sha256, libnx — коммит `feebd026`, действия GitHub — по коммитам. Она включает исходники загрузчика и подмодуль `nx-ovlreloader` и не загружает готовый бинарный файл из релизов upstream.
+- Тег вида `2.0.4-deko3d` выпускает релиз с архивом `nx-ovlloader.zip`.
 
 ## Установка
 
 При установке [Ryazhahand-Overlay](https://github.com/Dimasick-git/Ryazhahand-Overlay) из архива `sdout.zip` nx-ovlloader уже входит в комплект.
 
-Для ручной установки скачайте архив `nx-ovlloader.zip` из успешного запуска [workflow сборки deko3d loader](https://github.com/Dimasick-git/nx-ovlloader/actions/workflows/build-glass.yml) и распакуйте его в корень SD-карты. Основные файлы загрузчика:
+Для ручной установки скачайте архив `nx-ovlloader.zip` из [релизов](https://github.com/Dimasick-git/nx-ovlloader/releases) и распакуйте его в корень SD-карты. Основные файлы загрузчика:
 
 - `atmosphere/contents/420000000007E51A/exefs.nsp` — sysmodule;
 - `atmosphere/contents/420000000007E51A/flags/boot2.flag` — запуск sysmodule при загрузке;
@@ -32,7 +33,7 @@
 
 ## Сборка из исходников
 
-Нужны devkitPro с devkitA64/libnx и Python 3 для проверки собранного NPDM. Клонируйте репозиторий вместе с подмодулями:
+Нужны devkitPro с devkitA64/libnx (релизы собираются на libnx `feebd026`) и Python 3 для проверки собранного NPDM. Клонируйте репозиторий вместе с подмодулями:
 
 ```sh
 git clone --recurse-submodules https://github.com/Dimasick-git/nx-ovlloader.git

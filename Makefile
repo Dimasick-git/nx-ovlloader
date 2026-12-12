@@ -15,7 +15,7 @@ BUILD		:=	build
 SOURCES		:=	source
 DATA		:=	data
 INCLUDES	:=	include
-APP_VERSION	:=	2.0.3
+APP_VERSION	:=	2.0.4
 PYTHON ?= python3
 
 # Path to nx-ovlreloader

@@ -1,12 +1,9 @@
 name: Sync from ppkantorski/nx-ovlloader
 
-# Ежедневно проверяем upstream. Если появились новые коммиты, они сразу
-# вливаются в main одной merge-записью: без временных веток и без PR.
-# Ручной запуск доступен на вкладке Actions.
+# Только ручной запуск (вкладка Actions): сам по расписанию ничего не подтягивается.
+# Новые коммиты upstream вливаются в main одной merge-записью: без временных веток и без PR.
 
 on:
-  schedule:
-    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -21,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main with complete history
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
         with:
           ref: main
           fetch-depth: 0
